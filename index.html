@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="天然橡胶 v1.0 天气胁迫看板（研究预览）">
-<title>天然橡胶 v1.0 天气胁迫看板</title>
+<meta name="description" content="天然橡胶 v1.0 天气不利影响指数看板（研究预览）">
+<title>天然橡胶 v1.0 天气不利影响指数看板</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111b32'/%3E%3Cpath d='M32 12c9 7 14 13 14 21a14 14 0 1 1-28 0c0-8 5-14 14-21Z' fill='%23a8e6cf'/%3E%3C/svg%3E">
 <style>
 :root{--ink:#0b1220;--muted:#64748b;--line:#dce4ee;--paper:#f4f7fb;--card:#fff;--navy:#111b32;--blue:#2762d6;--green:#15825d;--amber:#d88312;--red:#cf455c;--shadow:0 18px 48px rgba(15,23,42,.08)}
@@ -144,7 +144,7 @@ const fmt=(v,d=1)=>v===null||v===undefined?'—':Number(v).toLocaleString('zh-CN
 const signed=(v,d=1)=>v===null||v===undefined?'—':`${v>0?'+':''}${fmt(v,d)}`;
 const bc=v=>v===null||v===undefined?'':v<40?'g':v<70?'o':'r';
 const bandColor={g:'var(--green)',o:'var(--amber)',r:'var(--red)'};
-const bandWord={g:'低胁迫分段',o:'中胁迫分段',r:'高胁迫分段'};
+const bandWord={g:'较低影响区间',o:'中等影响区间',r:'较高影响区间'};
 const parseD=s=>{const[a,b,c]=s.split('-').map(Number);return Date.UTC(a,b-1,c)};
 const dim=(y,m)=>new Date(Date.UTC(y,m,0)).getUTCDate();
 function breadthOf(code){return REG[code]?REG[code].breadth_ge_50??null:null}
@@ -159,19 +159,20 @@ function scoreChartSVG(code,metric='headline'){
   if(code==='GLOBAL_OFFICIAL_WEIGHTED'){
     weightedChart=composite?WEIGHTED.global_charts?.global_composite:WEIGHTED.global_charts?.[metric];
     weightedValue=composite?WEIGHTED.current?.global_composite:WEIGHTED.current?.global_channels?.[metric];
-    weightedLabel=composite?'全球加权综合分':CHAN_LABEL[metric]||metric;
+    weightedLabel=composite?'全球加权天气不利影响指数':CHAN_LABEL[metric]||metric;
   } else if(REG[code]&&composite){
-    weightedChart=WEIGHTED.regional_composite_charts?.[code];weightedValue=WEIGHTED.current?.regions?.[code]?.composite;weightedLabel=`${REG[code].region_name}加权综合分`;
+    weightedChart=WEIGHTED.regional_composite_charts?.[code];weightedValue=WEIGHTED.current?.regions?.[code]?.composite;weightedLabel=`${REG[code].region_name}加权天气不利影响指数`;
   } else if(composite){
-    weightedChart=WEIGHTED.point_composite_charts?.[code];weightedValue=WEIGHTED.current?.points?.points?.[code]?.composite;weightedLabel=`监测点 ${code} 加权综合分`;
+    weightedChart=WEIGHTED.point_composite_charts?.[code];weightedValue=WEIGHTED.current?.points?.points?.[code]?.composite;weightedLabel=`监测点 ${code} 加权天气不利影响指数`;
   }
   if(weightedChart) return weightedScoreChartSVG(weightedLabel,weightedChart,weightedValue);
   const e=HISTORY.entities_data?.[code]?.[metric]||null;
   if(!e)return '';
-  const name=code==='GLOBAL_OFFICIAL_WEIGHTED'?'总分（十区官方产量加权）':(REG[code]?REG[code].region_name:(CAND.point_dynamic_short_trace||[]).find(p=>p.point_id===code)?.point_id||code);
+  const name=code==='GLOBAL_OFFICIAL_WEIGHTED'?'全球（十区官方产量加权）':(REG[code]?REG[code].region_name:(CAND.point_dynamic_short_trace||[]).find(p=>p.point_id===code)?.point_id||code);
   const W=940,H=380,pL=54,pR=20,pT=66,pB=46;
   const X=mf=>pL+(mf/12)*(W-pL-pR), Y=v=>pT+(1-v/100)*(H-pT-pB);
-  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)} 当前指数季节图">`;
+  const chartLabel=metric==='headline'?'天气不利影响指数':CHAN_LABEL[metric]||metric;
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name)} ${esc(chartLabel)}季节图">`;
   [40,70].forEach(t=>{s+=`<line x1="${pL}" y1="${Y(t)}" x2="${W-pR}" y2="${Y(t)}" stroke="#cbd5e1" stroke-dasharray="4,4"/><text x="${W-pR+2}" y="${Y(t)+3}" font-size="9" fill="#94a3b8">${t}</text>`});
   const band=(e.band||[]).filter(b=>Number.isFinite(b.day_of_year)&&Number.isFinite(b.min)&&Number.isFinite(b.max)&&b.count>0).sort((a,b)=>a.week_index-b.week_index);
   const bandRuns=[];let run=[];band.forEach(b=>{if(run.length&&b.week_index!==run[run.length-1].week_index+1){bandRuns.push(run);run=[]}run.push(b)});if(run.length)bandRuns.push(run);
@@ -281,16 +282,16 @@ function heroHTML(){
   }).join('');
   const scoreColor=c==='g'?'#2eb0a2':c==='o'?'#d88312':'#cf455c';
   return `<section class="hero rubber-score-hero" data-candidate="${esc(CAND.candidate)}" data-generation="${esc(CAND.generation_id)}" data-anchor="${esc(CAND.current_anchor)}" data-global-score="${String(v)}">
-    <div class="rubber-hero-heading"><span class="eyebrow">天然橡胶 · 研究候选</span><h2>全球产区加权综合分</h2><p>由 50% 全球短期权重 + 30% 全球中期权重 + 20% 全球长期权重合成 · 覆盖十个产区约 ${WEIGHTED.coverage?.world_coverage_share==null?'—':fmt(WEIGHTED.coverage.world_coverage_share*100,2)+'%'} 世界产量</p></div>
-    <div class="rubber-hero-score"><button class="rubber-score-value" data-scorechart="GLOBAL_OFFICIAL_WEIGHTED" aria-label="查看全球加权综合分季节图"><strong style="color:${scoreColor}">${fmt(v,2)}</strong><span>/ 100</span></button><div class="score-position" aria-label="0 到 100 连续分数位置"><i style="width:${Math.max(0,Math.min(100,v))}%;background:${scoreColor}"></i><span style="left:${Math.max(0,Math.min(100,v))}%;background:${scoreColor}"></span></div><div class="score-position-caption"><span>0</span><em>暂用观察分数</em><span>100</span></div><div class="hero-score-band">${c==='g'?'低胁迫分段（0–39）':c==='o'?'中胁迫分段（40–69）':'高胁迫分段（70–100）'}</div><div class="rubber-score-actions"><button class="linkbtn" data-scorechart="GLOBAL_OFFICIAL_WEIGHTED">查看季节图</button></div><div class="hero-channel-list">${rows}</div><div class="hero-channel-legend"><span>0 · 低胁迫</span><span>40</span><span>70</span><span>100 · 高胁迫</span></div><p class="hero-note">分数是未乘权重的通道分；不是减产百分比、产量预测或交易信号。当前值含 forecast 与 mixed candidate lineage，周度历史红线只用纯再分析。</p></div>
+    <div class="rubber-hero-heading"><span class="eyebrow">天然橡胶 · 研究候选</span><h2>全球产区加权天气不利影响指数</h2><p>由 50% 全球短期权重 + 30% 全球中期权重 + 20% 全球长期权重合成 · 覆盖十个产区约 ${WEIGHTED.coverage?.world_coverage_share==null?'—':fmt(WEIGHTED.coverage.world_coverage_share*100,2)+'%'} 世界产量</p></div>
+    <div class="rubber-hero-score"><button class="rubber-score-value" data-scorechart="GLOBAL_OFFICIAL_WEIGHTED" aria-label="查看全球天气不利影响指数季节图"><strong style="color:${scoreColor}">${fmt(v,2)}</strong><span>/ 100</span></button><div class="score-position" aria-label="0 到 100 连续分数位置"><i style="width:${Math.max(0,Math.min(100,v))}%;background:${scoreColor}"></i><span style="left:${Math.max(0,Math.min(100,v))}%;background:${scoreColor}"></span></div><div class="score-position-caption"><span>0</span><em>暂用观察指数</em><span>100</span></div><div class="hero-score-band">${c==='g'?'较低影响区间（0–39）':c==='o'?'中等影响区间（40–69）':'较高影响区间（70–100）'}</div><div class="rubber-score-actions"><button class="linkbtn" data-scorechart="GLOBAL_OFFICIAL_WEIGHTED">查看季节图</button></div><div class="hero-channel-list">${rows}</div><div class="hero-channel-legend"><span>0 · 较低影响</span><span>40</span><span>70</span><span>100 · 较高影响</span></div><p class="hero-note">天气不利影响指数体现天气条件可能带来的相对理论不利影响，不是实测损失、减产百分比、概率或产量预测。短期通道仅描述割胶作业机会，中期通道描述树体水分，长期通道描述树体/胶乳环境；三者均不等同于单产。当前值含 forecast 与 mixed candidate lineage，周度历史红线只用纯再分析。</p></div>
     <div class="hero-side"><div class="hero-stat"><span>当前锚点</span><b>${esc(WEIGHTED.anchor)}</b><small>候选混合来源当前值</small></div><div class="hero-stat"><span>覆盖内归一加权</span><b>十区 · ${WEIGHTED.coverage?.world_coverage_share==null?'—':fmt(WEIGHTED.coverage.world_coverage_share*100,2)+'%'}</b><small>仅覆盖区产量归一，不代表全球所有地区</small></div></div>
-    <details class="rubber-hero-details"><summary>评分口径与研究限制</summary><p>合成权重暂用短期作业机会 50%、中期树体水分 30%、长期持续环境 20%；百分比是合成权重，三条尺上的数值是各通道未乘权重的 0–100 分。研究状态：<strong>research only、not calibrated、not validated、not production、not loss percent</strong>。分数是研究性天气代理，不代表损失或产量变化。来源保留 forecast / mixed candidate 标签，非纯实况；季节图周度红线仅用纯再分析。全球覆盖仅代表十个监测产区的覆盖内归一加权，不代表全球完整覆盖。</p></details>
+    <details class="rubber-hero-details"><summary>评分口径与研究限制</summary><p>合成权重暂用短期作业机会 50%、中期树体水分 30%、长期持续环境 20%；百分比是合成权重，三条尺上的数值是各通道未乘权重的 0–100 分。天气不利影响指数体现天气条件可能带来的相对理论不利影响，不是实测损失、减产百分比、概率或产量预测。本指数不提供交易信号。短期、中期、长期分别对应割胶作业机会、树体水分和树体/胶乳环境，不把任一通道解释为单产。研究状态：<strong>research only、not calibrated、not validated、not production、not loss percent</strong>。来源保留 forecast / mixed candidate 标签，非纯实况；季节图周度红线仅用纯再分析。全球覆盖仅代表十个监测产区的覆盖内归一加权，不代表全球完整覆盖。</p></details>
   </section>`;
 }
 function regionCard(r){
   const wr=WEIGHTED.current?.regions?.[r.region_code]||{},v=wr.composite,c=bc(v);
   const peak=wr.point_composite_local_peak, breadth=wr.point_composite_breadth_ge_50;
-  return `<article class="region-card${selectedRegion===r.region_code?' selected':''}" data-region="${r.region_code}"><div class="card-head"><button class="region-pick" data-select-region="${r.region_code}"><span><h3>${esc(r.region_name)}</h3><span class="asof">${r.region_code} · ${r.point_count} 个监测点</span></span></button><span class="bandtag ${c}">${bandWord[c]}</span></div><button class="score chartable ${c}" data-scorechart="${r.region_code}" aria-label="查看${esc(r.region_name)}当前指数季节图">${fmt(v,1)} <small>/ 100</small></button><div class="meter"><i style="width:${Math.max(0,Math.min(100,v))}%"></i></div><div class="channel-win">主要风险通道：${esc(CHAN_LABEL[r.p1_dominant_channel]||r.p1_dominant_channel||'—')}</div><div class="card-foot"><span>局部峰值 <b>${fmt(peak,1)}</b></span>${breadthTag(breadth)}</div><div class="card-foot"><button class="control" data-select-region="${r.region_code}">查看通道与天气详情</button><button class="control" data-scorechart="${r.region_code}">季节图 →</button></div></article>`;
+  return `<article class="region-card${selectedRegion===r.region_code?' selected':''}" data-region="${r.region_code}"><div class="card-head"><button class="region-pick" data-select-region="${r.region_code}"><span><h3>${esc(r.region_name)}</h3><span class="asof">${r.region_code} · ${r.point_count} 个监测点</span></span></button><span class="bandtag ${c}">${bandWord[c]}</span></div><button class="score chartable ${c}" data-scorechart="${r.region_code}" aria-label="查看${esc(r.region_name)}天气不利影响指数季节图">${fmt(v,1)} <small>/ 100</small></button><div class="meter"><i style="width:${Math.max(0,Math.min(100,v))}%"></i></div><div class="channel-win">主要风险通道：${esc(CHAN_LABEL[r.p1_dominant_channel]||r.p1_dominant_channel||'—')}</div><div class="card-foot"><span>局部峰值 <b>${fmt(peak,1)}</b></span>${breadthTag(breadth)}</div><div class="card-foot"><button class="control" data-select-region="${r.region_code}">查看通道与天气详情</button><button class="control" data-scorechart="${r.region_code}">季节图 →</button></div></article>`;
 }
 function regionDetailHTML(){
   const r=REG[selectedRegion];if(!r)return '';
@@ -314,11 +315,11 @@ function regionDetailHTML(){
       <section><h5>短期作业机会</h5><p>看最近 7 天和 14 天里，有多少小时气温合适、又没有受到太多降雨干扰。系统按全天逐小时判断，不限定清晨；适宜时段下雨越多、雨后越湿，可割胶机会就越少。当前以 10–25℃作为参考范围。结果会和往年同期相比，并采用 7 天和 14 天中压力更明显的一项。它反映的是理论作业机会，不等于实际割胶时长或产量。</p></section>
       <section><h5>中期树体水分</h5><p>看近 20 天和 30 天橡胶树是否持续缺水。主要关注降雨、根区土壤水分、空气干燥程度和高温。少雨、土壤偏干、空气更干或气温更高，压力会升高。结果会和 2005 年以来的历史同期相比，并采用影响更明显的时间尺度。</p></section>
       <section><h5>长期树体/胶乳能力</h5><p>看近 60 天和 90 天少雨、高温和干燥是否持续累积，判断树体维持生长和产胶所处的天气环境是否承压。持续少雨、根区偏干、空气干燥且偏热，压力会更高。它只是长期天气环境的参考，不是对树体或胶乳能力的直接测量。</p></section>
-      <p class="aggregation-note">汇总口径：各监测点和产区都先保留三条原始通道分数，再用统一规则计算总分。总分优先反映短期供应压力，并要求中期、长期信号共同印证；主要风险通道只用于解释。全球分按十个产区的官方产量权重汇总。0–100 表示相对天气压力，不是损失率、产量预测或交易信号。</p>
+      <p class="aggregation-note">汇总口径：各监测点和产区都先保留三条原始通道分数，再按短期割胶作业机会 50%、中期树体水分 30%、长期树体/胶乳环境 20% 合成天气不利影响指数；主要风险通道只用于解释。全球指数按十个产区的官方产量权重汇总。0–100 表示天气条件可能带来的相对理论不利影响，不是实测损失、减产百分比、概率或产量预测。</p>
     </div>
   </details>`;
   const metricExplanations=`<details class="explanation-details metric-explanations"><summary>天气因子单项指标说明</summary><div class="explanation-body"><dl><div><dt>日均温</dt><dd>当前 30 日每日平均气温的均值，表示整体热量背景。</dd></div><div><dt>夜温（最低温）</dt><dd>当前 30 日每日最低温的均值，表示低温/夜间背景；不是实际割胶时刻温度。</dd></div><div><dt>高温日 ≥35℃</dt><dd>当前 30 日每日最高温达到 35℃及以上的天数，仅表示极端高温背景，不是统一割胶阈值。</dd></div><div><dt>VPD（空气干燥度）</dt><dd>当前 30 日平均蒸汽压亏缺；数值越高通常表示空气越干、蒸散需求越强。</dd></div><div><dt>根区土壤湿度</dt><dd>0–7、7–28、28–100 cm 三层按厚度加权的体积含水量代理。卡片显示截至窗口末日最近有效日值，越高通常越湿。季节图沿用 seasonal sidecar 的 30 日口径，勿视为与卡片完全同口径。</dd></div><div><dt>降水量</dt><dd>当前 30 日累计降水；是天气背景量，不代表损失。</dd></div><div><dt>中雨天数 ≥10mm</dt><dd>当前 30 日单日降水达到 10mm 及以上的天数；不等同于割胶损失日。</dd></div></dl><p class="metric-method-note">距平 = 当前值减历史同期均值；基线 = 历史同期均值 ± 标准差。标记只描述相对历史同期偏离，不表示损失率或因果。</p></div></details>`;
-  return `<section class="section" id="region-detail"><div class="section-head"><div><h2>${esc(r.region_name)} · 当前区域详情</h2><p>当前数据锚点 ${esc(WEIGHTED.anchor)} · 暂用 50% / 30% / 20% 加权观察分</p></div></div><div class="detail-grid"><div class="panel"><h3>三通道天气风险分数</h3><p class="panel-sub">星号标记主要风险通道；分数可悬停预览或点按放大季节图</p><div class="factor-list">${chans}</div>${channelExplanations}<h3 style="margin-top:18px">监测点分数</h3><div class="point-score-list">${pointScores}</div><h3 style="margin-top:22px">天气观测摘要</h3><p class="panel-sub">来自现有 indicators 侧车；仅作上下文，不由前端推分</p>${weatherSelect}<div class="metric-grid">${metrics}</div><p class="chart-hint">指标与候选各自保留原始日期窗口；缺失保持为空，不插值。根区土壤湿度卡片为窗口末日前最近有效日值，季节图沿用现有 30 日均值口径，二者并非完全同口径。</p>${metricExplanations}</div><div class="panel"><h3>区域解释与覆盖</h3><p class="panel-sub">当前天气胁迫候选 · 0–100</p><div class="facts"><div class="fact"><span>区域总体指数</span><b>${fmt(wr.composite,2)} / 100</b><small>50% / 30% / 20% 暂用加权观察口径</small></div><div class="fact"><span>主要风险通道</span><b>${esc(CHAN_LABEL[r.p1_dominant_channel]||'—')}</b><small>最高的变换后通道，仅用于解释</small></div><div class="fact"><span>局部峰值</span><b>${fmt(peak,2)} / 100</b><small>点级加权综合分局部峰值</small></div><div class="fact"><span>覆盖广度</span><b>${breadth===null?'—':fmt(breadth*100,0)+'%'}</b><small>点级总分 ≥50 的点占比</small></div><div class="fact"><span>完整锚点</span><b>${esc(CAND.current_anchor)}</b><small>${r.point_count} 个点</small></div><div class="fact"><span>短期 7/14</span><b>nested max</b><small>同因子窗口，不是两套指标</small></div></div><div class="risk-box">来源保留 forecast / mixed_reanalysis_forecast 标签；并非纯实况。${esc(sourceText||'来源小时构成未提供')}。该区域指数未校准、未验证、非生产，不是损失率或产量预测。</div></div></div></section>`;
+  return `<section class="section" id="region-detail"><div class="section-head"><div><h2>${esc(r.region_name)} · 当前区域详情</h2><p>当前数据锚点 ${esc(WEIGHTED.anchor)} · 暂用 50% / 30% / 20% 加权观察指数</p></div></div><div class="detail-grid"><div class="panel"><h3>三通道天气不利影响分数</h3><p class="panel-sub">星号标记主要风险通道；分数可悬停预览或点按放大季节图</p><div class="factor-list">${chans}</div>${channelExplanations}<h3 style="margin-top:18px">监测点指数</h3><div class="point-score-list">${pointScores}</div><h3 style="margin-top:22px">天气观测摘要</h3><p class="panel-sub">来自现有 indicators 侧车；仅作上下文，不由前端推分</p>${weatherSelect}<div class="metric-grid">${metrics}</div><p class="chart-hint">指标与候选各自保留原始日期窗口；缺失保持为空，不插值。根区土壤湿度卡片为窗口末日前最近有效日值，季节图沿用现有 30 日均值口径，二者并非完全同口径。</p>${metricExplanations}</div><div class="panel"><h3>区域解释与覆盖</h3><p class="panel-sub">当前天气不利影响指数候选 · 0–100</p><div class="facts"><div class="fact"><span>区域总体指数</span><b>${fmt(wr.composite,2)} / 100</b><small>50% / 30% / 20% 暂用加权观察口径</small></div><div class="fact"><span>主要风险通道</span><b>${esc(CHAN_LABEL[r.p1_dominant_channel]||'—')}</b><small>最高的变换后通道，仅用于解释</small></div><div class="fact"><span>局部峰值</span><b>${fmt(peak,2)} / 100</b><small>点级加权综合指数局部峰值</small></div><div class="fact"><span>覆盖广度</span><b>${breadth===null?'—':fmt(breadth*100,0)+'%'}</b><small>点级总分 ≥50 的点占比</small></div><div class="fact"><span>完整锚点</span><b>${esc(CAND.current_anchor)}</b><small>${r.point_count} 个点</small></div><div class="fact"><span>短期 7/14</span><b>nested max</b><small>同因子窗口，不是两套指标</small></div></div><div class="risk-box">天气不利影响指数体现天气条件可能带来的相对理论不利影响，不是实测损失、减产百分比、概率或产量预测。来源保留 forecast / mixed_reanalysis_forecast 标签；并非纯实况。${esc(sourceText||'来源小时构成未提供')}。该区域指数未校准、未验证、非生产。</div></div></div></section>`;
 }
 function p0HTML(){
   const g=CAND.global_official_weighted;
@@ -326,31 +327,31 @@ function p0HTML(){
   const w=P0.official_production_weighted_shadow||{};
   const shadowRows=ORDER.map(c=>{const r=(P0.regions||[]).find(x=>x.region_code===c);if(!r)return '';return `<tr><td>${esc(r.region_name)}</td><td>${fmt(r.weather_stress_index_0_100,1)}</td><td>${esc(CHAN_LABEL[r.winning_channel]||r.winning_channel||'—')}</td></tr>`}).join('');
   return `<details class="p0"><summary>当前版本 / 旧版算法（P0）对照（默认关闭 · 仅供技术参考）</summary><div class="p0-body">
-    <p>以下同一数据锚点下分别列出 weighted 当前分、v1.1 技术对照与 P0 同快照值；差值仅按 weighted−P0 现场计算供技术对照。下方为独立运行锚点的 P0 shadow。</p>
-    <div class="p0-table"><table><tr><th>产区</th><th>weighted 当前分</th><th>v1.1 技术对照</th><th>P0 同快照</th><th>weighted−P0（技术对照）</th></tr>${rows}<tr><td>总分（官方产量加权）</td><td>${fmt(WEIGHTED.current?.global_composite,1)}</td><td>${fmt(g.p1_headline,1)}</td><td>${fmt(g.p0_headline,1)}</td><td>${signed(WEIGHTED.current?.global_composite==null||g.p0_headline==null?null:WEIGHTED.current.global_composite-g.p0_headline,1)}</td></tr></table></div>
+    <p>以下同一数据锚点下分别列出 weighted 当前指数、v1.1 技术对照与 P0 同快照值；差值仅按 weighted−P0 现场计算供技术对照。旧版 v1.1 以短期供应压力为主，要求中期、长期信号共同印证。下方为独立运行锚点的 P0 shadow。</p>
+    <div class="p0-table"><table><tr><th>产区</th><th>weighted 当前指数</th><th>v1.1 技术对照</th><th>P0 同快照指数</th><th>weighted−P0（技术对照）</th></tr>${rows}<tr><td>天气不利影响指数（官方产量加权）</td><td>${fmt(WEIGHTED.current?.global_composite,1)}</td><td>${fmt(g.p1_headline,1)}</td><td>${fmt(g.p0_headline,1)}</td><td>${signed(WEIGHTED.current?.global_composite==null||g.p0_headline==null?null:WEIGHTED.current.global_composite-g.p0_headline,1)}</td></tr></table></div>
     <h4 style="margin:16px 0 6px;color:var(--ink)">旧版算法（P0）shadow（独立运行，锚点 ${P0.anchor_date||'—'}，与上方候选非同一快照）</h4>
-    <p>加权 shadow 分 ${fmt(w.weather_stress_index_0_100,1)} · 覆盖 ${w.covered_region_count||'—'} 区 · 状态 ${esc(w.status||P0.status||'')}</p>
-    <div class="p0-table"><table><tr><th>产区</th><th>旧版 shadow 分（P0）</th><th>主要风险通道</th></tr>${shadowRows}</table></div>
+    <p>加权 shadow 指数 ${fmt(w.weather_stress_index_0_100,1)} · 覆盖 ${w.covered_region_count||'—'} 区 · 状态 ${esc(w.status||P0.status||'')}</p>
+    <div class="p0-table"><table><tr><th>产区</th><th>旧版 shadow 指数（P0）</th><th>主要风险通道</th></tr>${shadowRows}</table></div>
   </div></details>`;
 }
 function render(){
   const app=document.getElementById('app');
   if(!ORDER.length||!selectedRegion||!REG[selectedRegion]){app.innerHTML='<div class="error"><h2>数据暂时无法载入</h2><p>后端没有提供可用的产区列表，当前页面已安全停止渲染。</p></div>';return}
   const indEnd=IND.current_window?IND.current_window.end:'—';
-  app.innerHTML=`<header class="topbar"><div class="brand"><span class="mark"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 12c9 7 14 13 14 21a14 14 0 1 1-28 0c0-8 5-14 14-21Z" fill="#a8e6cf"/></svg></span><div><h1>天然橡胶 v1.0 天气胁迫看板</h1><p>研究预览 · 当前天气胁迫候选 · 锚点 ${CAND.current_anchor}</p></div></div><span class="fresh">指标生成 ${esc(IND.generated_at||'').slice(0,16).replace('T',' ')}</span></header>
+  app.innerHTML=`<header class="topbar"><div class="brand"><span class="mark"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 12c9 7 14 13 14 21a14 14 0 1 1-28 0c0-8 5-14 14-21Z" fill="#a8e6cf"/></svg></span><div><h1>天然橡胶 v1.0 天气不利影响指数看板</h1><p>研究预览 · 当前天气不利影响指数候选 · 锚点 ${CAND.current_anchor}</p></div></div><span class="fresh">指标生成 ${esc(IND.generated_at||'').slice(0,16).replace('T',' ')}</span></header>
   ${heroHTML()}
-  <section class="section"><div class="section-head"><div class="toolbar" style="flex:1"><div><h2>十个产区当前天气胁迫分</h2><p style="margin:4px 0 0;color:var(--muted);font-size:.9rem">地区顺序与全部分数由后端透传。总分综合短期压力与中长期印证；主要风险通道用于解释。局部峰值独立展示。</p></div><div class="controls">
+  <section class="section"><div class="section-head"><div class="toolbar" style="flex:1"><div><h2>十个产区当前天气不利影响指数</h2><p style="margin:4px 0 0;color:var(--muted);font-size:.9rem">地区顺序与全部指数由后端透传。指数综合短期割胶作业机会、中期树体水分与长期环境信号；主要风险通道用于解释。局部峰值独立展示。</p></div><div class="controls">
     <button class="control${filter==='all'?' active':''}" data-filter="all">全部</button>
     <button class="control${filter==='r'?' active':''}" data-filter="r">70–100 红</button>
     <button class="control${filter==='o'?' active':''}" data-filter="o">40–69 橙</button>
     <button class="control${filter==='g'?' active':''}" data-filter="g">0–39 绿</button>
   </div></div><p>当前数据锚点 ${CAND.current_anchor} · 自动选择的最新完整共同窗口</p></div>
   <div class="region-grid">${ORDER.map(c=>REG[c]).filter(r=>filter==='all'||bc(WEIGHTED.current?.regions?.[r.region_code]?.composite)===filter).map(regionCard).join('')}</div>
-  <p class="chart-hint">局部峰值 = 该区全部监测点、全部变换后通道单点分最大值，独立展示，不进入区域总分。覆盖广度 = 点级总分 ≥50 的监测点占比；局部 &lt;40%、面状 40–&lt;75%、广泛 ≥75% 仅为展示型范围标签，不是科学阈值、损失等级或模型置信度；全球广度未提供。</p></section>
+  <p class="chart-hint">局部峰值 = 该区各监测点综合指数的最高值，独立展示，不进入区域指数。覆盖广度 = 点级指数 ≥50 的监测点占比；局部 &lt;40%、面状 40–&lt;75%、广泛 ≥75% 仅为展示型范围标签，不是科学阈值、损失等级或模型置信度；全球广度未提供。</p></section>
   ${regionDetailHTML()}
   ${p0HTML()}
   <section class="section"><div class="panel"><h3>历史季节图口径</h3><p class="panel-sub">${esc(HISTORY.chart_footnote||'季节图为 retrospective ex-post research diagnostic；non-PIT、non-backtest。灰带为 2005–2024 周度经验 min–max，蓝线为 2025 周度值，红线只在纯再分析输入形成完整锚点时显示。Gap/null 保持断线，不插值或补零。')} 当前候选点与最后周度点之间的虚线仅作跨来源视觉引导，不代表缺口期间观测或周度重算；缺点或跨度超过 14 天时不连接。</p></div></section>
-  <div class="footer">天然橡胶 v1.0 天气胁迫指数 · research only · not calibrated · not validated · not production<br>不是损失率、产量预测或交易信号 · 数据来源：daily-current candidate / dashboard compatibility sidecar / indicators / seasonal_charts（本地侧车，离线渲染）</div>`;
+  <div class="footer">天然橡胶 v1.0 天气不利影响指数 · research only · not calibrated · not validated · not production<br>指数体现天气条件可能带来的相对理论不利影响，不是实测损失、减产百分比、概率或产量预测；短期为割胶作业机会，中期为树体水分，长期为树体/胶乳环境。数据来源：daily-current candidate / dashboard compatibility sidecar / indicators / seasonal_charts（本地侧车，离线渲染）</div>`;
   bind();
 }
 let hoverTimer=null,hoverEl=null;
@@ -359,7 +360,7 @@ function showHover(trigger,title,svg){if(!svg)return;clearTimeout(hoverTimer);if
 function bind(){
   document.querySelectorAll('[data-filter]').forEach(el=>el.addEventListener('click',()=>{filter=el.dataset.filter;render()}));
   document.querySelectorAll('[data-scorechart]').forEach(el=>{
-    const code=el.dataset.scorechart,metric=el.dataset.series||'headline',name=code==='GLOBAL_OFFICIAL_WEIGHTED'?'总分（十区官方产量加权）':(REG[code]?.region_name||code),metricName=metric==='headline'?'当前指数':CHAN_LABEL[metric]||metric;
+    const code=el.dataset.scorechart,metric=el.dataset.series||'headline',name=code==='GLOBAL_OFFICIAL_WEIGHTED'?'全球（十区官方产量加权）':(REG[code]?.region_name||code),metricName=metric==='headline'?'天气不利影响指数':CHAN_LABEL[metric]||metric;
     const chart=()=>scoreChartSVG(code,metric);
     el.addEventListener('click',()=>{hideHover();openChart(`${name} · ${metricName} 季节图`,`周度历史同期 · 2005–2024 极值范围 · 2025 / 2026`,chart(),el)});
     el.addEventListener('mouseenter',()=>showHover(el,`${name} · ${metricName}`,chart()));
