@@ -149,6 +149,8 @@ th:first-child,td:first-child{text-align:left;font-weight:700}tr:last-child td{b
 @media(max-width:520px){.metric-explanations dl,.channel-explanation-body,.weather-scope{grid-template-columns:1fr}.channel-explanation-body .aggregation-note{grid-column:auto}.region-detail-switch{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;flex:0 0 auto}.region-detail-switch label{white-space:normal}}
 .detail-grid,.detail-grid>.panel,.factor-list,.factor,.factor-label,.factor-track,.metric-grid,.metric,.weather-scope,.weather-scope label{min-width:0}.factor-label,.fact span,.fact b,.fact small,.risk-box{overflow-wrap:anywhere}
 @media(max-width:1050px){.detail-grid{grid-template-columns:minmax(0,1fr)}}
+.forecast-cell{min-width:190px;gap:1px;line-height:1.35}.forecast-line{display:block;overflow-wrap:anywhere;font-size:.72rem}.forecast-line.primary{font-size:.8rem;font-weight:750;color:var(--ink)}.forecast-line.trend{font-weight:650}.forecast-diff{white-space:nowrap}.forecast-diff.positive{color:var(--green)}.forecast-diff.negative{color:var(--red)}.forecast-diff.neutral{color:var(--muted)}.forecast-trend.good{color:var(--green)}.forecast-trend.bad{color:var(--red)}.forecast-trend.neutral{color:var(--muted)}.forecast-status{color:var(--muted);font-weight:500}.forecast-revision.unstable{color:#8a5200;background:#fff3d6}.forecast-mobile-hint{display:none}
+@media(max-width:680px){.forecast-mobile-hint{display:inline-block;color:var(--muted)}.forecast-table,.forecast-details .forecast-table{width:calc(200% - 60px);min-width:0;table-layout:fixed}.forecast-table td:first-child,.forecast-table thead tr:first-child th:first-child{min-width:60px;width:60px;max-width:60px}.forecast-table th:not(:first-child),.forecast-table td:not(:first-child){width:calc((200% - 60px)/2);min-width:0;white-space:normal}.forecast-cell{min-width:0;width:100%;overflow-wrap:anywhere}.forecast-line{font-size:.68rem}.forecast-line.primary{font-size:.74rem}}
 </style>
 </head>
 <body>
@@ -369,24 +371,53 @@ function forecastIsUnstable(row){
   return row.sensitivity.some(v=>forecastHasNumber(v)&&(delta===0||Number(v)===0||Math.sign(Number(v))!==Math.sign(delta)));
 }
 function forecastRevision(row){
-  const delta=forecastHasNumber(row?.delta)?Number(row.delta):null;
-  if(forecastIsUnstable(row))return `<span class="forecast-revision unstable">方向不稳${delta===null?'':` · 修订 ${forecastSigned(delta,2)} 小时`}</span>`;
+  const delta=forecastHasNumber(row?.delta)?forecastClean(Number(row.delta)):null;
+  if(forecastIsUnstable(row))return '<span class="forecast-revision unstable">方向不稳</span>';
   if(delta===null)return '<span class="forecast-revision neutral">无前版可比</span>';
   if(delta===0)return '<span class="forecast-revision neutral">无变化</span>';
-  return `<span class="forecast-revision ${delta<0?'down':'up'}">修订 ${forecastSigned(delta,2)} 小时</span>`;
+  return `<span class="forecast-revision ${delta<0?'down':'up'}">修订 ${forecastSignedClean(delta,2)} 小时</span>`;
 }
-function forecastCell(row,win){
-  const hours=row?.hours, historical=forecastDiff(hours,row?.base);
-  const old=forecastHasNumber(row?.old)?Number(row.old):null, now=forecastHasNumber(row?.now)?Number(row.now):null;
-  const hasPrevious=Boolean(FORECAST.previous),previous=old===null&&now===null?'前版不可比':`前版→新版（共同期）：${forecastNum(old,2)} → ${forecastNum(now,2)} 小时`;
-  const revision=hasPrevious?forecastRevision(row):'';
-  return `<div class="forecast-cell"><b>日均 ${forecastNum(hours,2)} 等价小时 · 较历史同期 ${forecastSigned(historical,2)} 小时</b>${hasPrevious?`<small>${previous} · ${revision}</small>`:''}</div>`;
+function forecastDateIsYesterday(){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(FORECAST.issue||'')||!/^\d{4}-\d{2}-\d{2}$/.test(FORECAST.previous||''))return false;
+  return parseD(FORECAST.issue)-parseD(FORECAST.previous)===86400000;
+}
+function forecastClean(v){const n=Number(v);return Number.isFinite(n)&&Math.abs(n)<0.005?0:n}
+function forecastSignedClean(v,d=2){return forecastHasNumber(v)?forecastSigned(forecastClean(v),d):'—'}
+function forecastTone(v){if(v===null||v===undefined)return 'neutral';const n=forecastClean(v);return n>0?'positive':n<0?'negative':'neutral'}
+function forecastTrend(historical,delta,unstable){
+  if(historical===null){
+    if(delta===null)return '<span class="forecast-trend neutral">同期缺数</span>';
+    delta=forecastClean(delta);
+    const change=unstable?'方向不稳':delta>0?'有所改善':delta<0?'有所恶化':'持平',changeClass=unstable?'neutral':delta>0?'good':delta<0?'bad':'neutral';
+    return `<span class="forecast-trend neutral">同期缺数，<span class="forecast-trend ${changeClass}${unstable?' forecast-revision unstable':''}">${change}</span></span>`;
+  }
+  historical=forecastClean(historical);delta=delta===null?null:forecastClean(delta);
+  const baseClass=historical>0?'good':historical<0?'bad':'neutral';
+  const base=historical>0?'同比偏好':historical<0?'同比偏差':'同比持平';
+  if(unstable)return `<span class="forecast-trend ${baseClass}">${base}，<span class="forecast-revision unstable">方向不稳</span></span>`;
+  if(delta===null)return `<span class="forecast-trend ${baseClass}">${base}</span>`;
+  const change=historical<0?(delta<0?'继续恶化':delta>0?'有所改善':'持平'):historical>0?(delta>0?'继续改善':delta<0?'转差':'保持偏好'):(delta>0?'有所改善':delta<0?'有所恶化':'持平');
+  const changeClass=delta>0?'good':delta<0?'bad':'neutral';
+  return `<span class="forecast-trend ${baseClass}">${base}，<span class="forecast-trend ${changeClass}">${change}</span></span>`;
+}
+function forecastCell(row,win,code){
+  const hours=forecastHasNumber(row?.hours)?Number(row.hours):null, historical=forecastHasNumber(row?.hours)&&forecastHasNumber(row?.base)?forecastClean(Number(row.hours)-Number(row.base)):null;
+  const delta=forecastHasNumber(row?.delta)?forecastClean(Number(row.delta)):null,hasPrevious=Boolean(FORECAST.previous);
+  const revisionText=hasPrevious&&delta!==null?`<span class="forecast-diff ${forecastTone(delta)}">${forecastDateIsYesterday()?'环比昨日':`较前版 ${esc(FORECAST.previous)}`} ${forecastSignedClean(delta,2)} 小时</span>`:'';
+  const status=regionStatus(activeRegion(code)),weatherOnly=ACTIVE_MODE&&status!=='active';
+  const statusText=weatherOnly?`<span class="forecast-status"> · 仅天气参考（${status==='ended'?'作季已结束':'作季待核实'}）</span>`:'';
+  const unstable=forecastIsUnstable(row);
+  const historyText=historical===null?'<span class="forecast-diff neutral">较历史同期中位数 缺数</span>':`<span class="forecast-diff ${forecastTone(historical)}">较历史同期中位数 ${forecastSignedClean(historical,2)} 小时</span>`;
+  return `<div class="forecast-cell"><span class="forecast-line primary">每日平均 ${forecastNum(hours,2)} 个等价小时</span><span class="forecast-line">${historyText}${revisionText?`，${revisionText}`:''}</span><span class="forecast-line trend">${forecastTrend(historical,delta,unstable)}${statusText}</span></div>`;
 }
 function forecastDetailCell(row,region){
   const tempDelta=forecastHasNumber(row?.temp_delta)?Number(row.temp_delta):null, rainDelta=forecastHasNumber(row?.rain_delta)?Number(row.rain_delta):null;
   const temp=forecastNum(row?.temp,2),rain=forecastNum(row?.rain,2);
   const total=forecastHasNumber(region?.total)?Number(region.total):null,paired=forecastHasNumber(row?.paired)?Number(row.paired):null;
-  return `<div class="forecast-cell"><b>日均温 ${temp}℃ · 日均雨 ${rain} mm/天</b><small>较前版同日期：温度 ${forecastSigned(tempDelta,2)}℃ · 降雨 ${forecastSigned(rainDelta,2)} mm/天</small><small>适温 ${forecastNum(row?.temperature_hours,2)} 小时 · 有效点 ${forecastNum(row?.n,0)} / ${total===null?'—':forecastNum(total,0)} · 共同点 ${paired===null?'—':forecastNum(paired,0)}</small><small>历史基期 ${forecastNum(row?.base,2)} 等价小时 · 年数 ${forecastYears(row?.years)}</small></div>`;
+  const old=forecastHasNumber(row?.old)?Number(row.old):null,now=forecastHasNumber(row?.now)?Number(row.now):null;
+  const compareLine=FORECAST.previous?`<small>较前版同日期：温度 ${forecastSignedClean(tempDelta,2)}℃ · 降雨 ${forecastSignedClean(rainDelta,2)} mm/天</small>`:'';
+  const revision=Boolean(FORECAST.previous)&&(old!==null||now!==null)?`<small>前版→新版（共同期）：${forecastNum(old,2)} → ${forecastNum(now,2)} 小时 · ${forecastRevision(row)}</small>`:'';
+  return `<div class="forecast-cell"><b>日均温 ${temp}℃ · 日均雨 ${rain} mm/天</b>${compareLine}<small>适温 ${forecastNum(row?.temperature_hours,2)} 小时 · 有效点 ${forecastNum(row?.n,0)} / ${total===null?'—':forecastNum(total,0)} · 共同点 ${paired===null?'—':forecastNum(paired,0)}</small><small>历史基期 ${forecastNum(row?.base,2)} 等价小时 · 年数 ${forecastYears(row?.years)}</small>${revision}</div>`;
 }
 function forecastHTML(){
   const windows=FORECAST.windows||{},regions=FORECAST.regions||{};
@@ -396,10 +427,10 @@ function forecastHTML(){
   const head=(key)=>{const win=windows[key]||{};const common=forecastHasNumber(win.compare_days)?` · 共同 ${forecastNum(win.compare_days,0)} 天`:'';return `<th><span>截至 ${esc(win.end||'—')}</span><small>共同期至 ${esc(win.compare_end||'—')}${common}</small></th>`};
   const rows=ORDER.map(code=>{
     const row=regions[code]||{},name=REG[code]?.region_name||code;
-    return `<tr><td>${esc(name)}<br><small>${esc(code)}</small></td><td>${forecastCell(row['7'],windows['7'])}</td><td>${forecastCell(row['14'],windows['14'])}</td></tr>`;
+    return `<tr><td>${esc(name)}<br><small>${esc(code)}</small></td><td>${forecastCell(row['7'],windows['7'],code)}</td><td>${forecastCell(row['14'],windows['14'],code)}</td></tr>`;
   }).join('');
   const detailRows=ORDER.map(code=>{const row=regions[code]||{},name=REG[code]?.region_name||code;return `<tr><td>${esc(name)}<br><small>${esc(code)}</small></td><td>${forecastDetailCell(row['7'],row)}</td><td>${forecastDetailCell(row['14'],row)}</td></tr>`}).join('');
-  return `<section class="section" id="forecast-weather"><div class="forecast-card"><div class="section-head"><div><h2>未来 7 天与 14 天 · 割胶天气</h2><p>先看未来割胶条件比往年同期好还是差，再看上次预报以来有何变化。适温时段按降雨影响折算，等价小时越多，天气越适合割胶。两版预报只比较相同日期和监测点。“方向不稳”表示稍调适温上限，变化就可能反向或消失。预报不计入当前指数，等价小时不代表实际工时，停割或作季待核实地区仅供天气参考。</p></div></div><div class="forecast-meta"><span>新版预报归档日 ${esc(issue)}</span><span>${previous?`前版预报归档日 ${esc(previous)}`:'前版：无前版可比'}</span><span>按新版预报归档日起算</span></div><div class="forecast-table-wrap"><table class="forecast-table"><thead><tr><th rowspan="2">产区</th><th>未来 7 天</th><th>未来 14 天</th></tr><tr>${head('7')}${head('14')}</tr></thead><tbody>${rows}</tbody></table></div><details class="forecast-details"><summary>展开：温度、降雨、适温小时、覆盖点数与历史基期</summary><div class="forecast-table-wrap"><table class="forecast-table"><thead><tr><th rowspan="2">产区</th><th>未来 7 天</th><th>未来 14 天</th></tr><tr>${head('7')}${head('14')}</tr></thead><tbody>${detailRows}</tbody></table></div><p class="forecast-detail-note">口径：从本地预报归档日起，以当地逐小时 10–25℃与降雨折算，计入前 6 小时影响后取区域中位；适温小时、覆盖点数和历史基期仅描述该预报窗口，历史基准可含少量邻近点代理。</p><p class="forecast-detail-note">这是纯理论天气条件指标，不是实况，也不是实际割胶产量。24℃或 26℃上限只在敏感性出现方向翻转或归零时标记“方向不稳”，不作为建议阈值；本卡不重算正式指数。</p></details></div></section>`;
+  return `<section class="section" id="forecast-weather"><div class="forecast-card"><div class="section-head"><div><h2>未来 7 天与 14 天 · 割胶天气</h2><p>先看未来割胶条件比往年同期好还是差，再看上次预报以来有何变化。适温时段按降雨影响折算，等价小时越多，天气越适合割胶。两版预报只比较相同日期和监测点。“方向不稳”表示稍调适温上限，变化就可能反向或消失。预报不计入当前指数，等价小时不代表实际工时，停割或作季待核实地区仅供天气参考。</p></div></div><div class="forecast-meta"><span>新版预报归档日 ${esc(issue)}</span><span>${previous?`前版预报归档日 ${esc(previous)}`:'前版：无前版可比'}</span><span>按新版预报归档日起算</span><span class="forecast-mobile-hint">左右滑动查看 14 天</span></div><div class="forecast-table-wrap"><table class="forecast-table"><thead><tr><th rowspan="2">产区</th><th>未来 7 天</th><th>未来 14 天</th></tr><tr>${head('7')}${head('14')}</tr></thead><tbody>${rows}</tbody></table></div><details class="forecast-details"><summary>展开：温度、降雨、适温小时、覆盖点数与历史基期</summary><div class="forecast-table-wrap"><table class="forecast-table"><thead><tr><th rowspan="2">产区</th><th>未来 7 天</th><th>未来 14 天</th></tr><tr>${head('7')}${head('14')}</tr></thead><tbody>${detailRows}</tbody></table></div><p class="forecast-detail-note">口径：从本地预报归档日起，以当地逐小时 10–25℃与降雨折算，计入前 6 小时影响后取区域中位；适温小时、覆盖点数和历史基期仅描述该预报窗口，历史基准可含少量邻近点代理。</p><p class="forecast-detail-note">这是纯理论天气条件指标，不是实况，也不是实际割胶产量。24℃或 26℃上限只在敏感性出现方向翻转或归零时标记“方向不稳”，不作为建议阈值；本卡不重算正式指数。</p></details></div></section>`;
 }
 function regionDetailHTML(){
   const r=REG[selectedRegion];if(!r)return '';
